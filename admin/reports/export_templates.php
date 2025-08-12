@@ -1,0 +1,463 @@
+<?php
+// admin/reports/export_templates.php
+// Template-template untuk export reports dalam berbagai format
+
+/**
+ * Generate Excel template dengan styling lengkap
+ * @param array $data Data untuk di-export
+ * @param string $title Judul report
+ * @param array $config Konfigurasi tambahan
+ */
+function generateAdvancedExcelTemplate($data, $title = 'Report', $config = []) {
+    if (empty($data)) {
+        return false;
+    }
+
+    // Default config
+    $config = array_merge([
+        'company_name' => 'Akbar Photocopy',
+        'show_logo' => true,
+        'show_summary' => true,
+        'show_footer' => true,
+        'currency_symbol' => 'Rp',
+        'date_format' => 'd/m/Y',
+        'time_format' => 'H:i:s'
+    ], $config);
+
+    // Set headers
+    header('Content-Type: application/vnd.ms-excel; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . sanitizeFilename($title) . '_' . date('Y-m-d_H-i-s') . '.xls"');
+    header('Cache-Control: max-age=0');
+
+    echo '<?xml version="1.0" encoding="UTF-8"?>';
+    echo '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">';
+    echo '<html xmlns="http://www.w3.org/1999/xhtml">';
+    echo '<head>';
+    echo '<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />';
+    echo '<title>' . htmlspecialchars($title) . '</title>';
+    
+    // Enhanced CSS styling
+    echo '<style type="text/css">';
+    echo 'body { font-family: Arial, sans-serif; margin: 20px; }';
+    echo '.header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #333; padding-bottom: 15px; }';
+    echo '.company-name { font-size: 24px; font-weight: bold; color: #2c3e50; margin-bottom: 5px; }';
+    echo '.report-title { font-size: 18px; color: #34495e; margin-bottom: 10px; }';
+    echo '.report-info { font-size: 12px; color: #7f8c8d; }';
+    echo '.summary { background-color: #ecf0f1; padding: 15px; margin-bottom: 20px; border-left: 4px solid #3498db; }';
+    echo '.summary h3 { margin: 0 0 10px 0; color: #2c3e50; }';
+    echo '.summary-item { display: inline-block; margin-right: 30px; margin-bottom: 10px; }';
+    echo '.summary-label { font-weight: bold; color: #34495e; }';
+    echo '.summary-value { color: #e74c3c; font-weight: bold; }';
+    echo 'table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }';
+    echo 'th { background-color: #34495e; color: white; padding: 12px 8px; text-align: left; font-weight: bold; border: 1px solid #2c3e50; }';
+    echo 'td { padding: 10px 8px; border: 1px solid #bdc3c7; vertical-align: top; }';
+    echo 'tr:nth-child(even) { background-color: #f8f9fa; }';
+    echo 'tr:hover { background-color: #e8f4f8; }';
+    echo '.text-right { text-align: right; }';
+    echo '.text-center { text-align: center; }';
+    echo '.currency { text-align: right; font-weight: 500; }';
+    echo '.number { text-align: right; }';
+    echo '.status-in_stock { background-color: #d4edda; color: #155724; padding: 4px 8px; border-radius: 4px; }';
+    echo '.status-out_of_stock { background-color: #f8d7da; color: #721c24; padding: 4px 8px; border-radius: 4px; }';
+    echo '.stock-critical { background-color: #f8d7da; color: #721c24; font-weight: bold; }';
+    echo '.stock-low { background-color: #fff3cd; color: #856404; font-weight: bold; }';
+    echo '.stock-normal { color: #155724; }';
+    echo '.footer { margin-top: 30px; padding-top: 15px; border-top: 1px solid #bdc3c7; text-align: center; font-size: 11px; color: #7f8c8d; }';
+    echo '.badge { padding: 2px 6px; border-radius: 3px; font-size: 10px; font-weight: bold; }';
+    echo '.badge-featured { background-color: #f39c12; color: white; }';
+    echo '.badge-promo { background-color: #e74c3c; color: white; }';
+    echo '.badge-bestseller { background-color: #9b59b6; color: white; }';
+    echo '</style>';
+    echo '</head>';
+    echo '<body>';
+
+    // Header
+    echo '<div class="header">';
+    if ($config['show_logo']) {
+        echo '<div class="company-name">' . htmlspecialchars($config['company_name']) . '</div>';
+    }
+    echo '<div class="report-title">' . htmlspecialchars($title) . '</div>';
+    echo '<div class="report-info">';
+    echo 'Generated on: ' . date($config['date_format'] . ' ' . $config['time_format']);
+    echo ' | Total Records: ' . count($data);
+    echo '</div>';
+    echo '</div>';
+
+    // Summary (if enabled and data has summary info)
+    if ($config['show_summary'] && !empty($config['summary_data'])) {
+        generateSummarySection($config['summary_data'], $config);
+    }
+
+    // Main data table
+    generateDataTable($data, $config);
+
+    // Footer
+    if ($config['show_footer']) {
+        echo '<div class="footer">';
+        echo '<p>This report was generated automatically by ' . htmlspecialchars($config['company_name']) . ' Management System</p>';
+        echo '<p>Report ID: ' . uniqid() . ' | Generated by: ' . htmlspecialchars($_SESSION['admin_username'] ?? 'System') . '</p>';
+        echo '</div>';
+    }
+
+    echo '</body>';
+    echo '</html>';
+}
+
+/**
+ * Generate summary section for Excel template
+ */
+function generateSummarySection($summaryData, $config) {
+    echo '<div class="summary">';
+    echo '<h3>Report Summary</h3>';
+    
+    foreach ($summaryData as $key => $value) {
+        echo '<div class="summary-item">';
+        echo '<span class="summary-label">' . htmlspecialchars(ucwords(str_replace('_', ' ', $key))) . ':</span> ';
+        
+        if (strpos($key, 'price') !== false || strpos($key, 'value') !== false) {
+            echo '<span class="summary-value">' . $config['currency_symbol'] . ' ' . number_format($value, 0, ',', '.') . '</span>';
+        } else {
+            echo '<span class="summary-value">' . htmlspecialchars($value) . '</span>';
+        }
+        echo '</div>';
+    }
+    echo '</div>';
+}
+
+/**
+ * Generate data table for Excel template
+ */
+function generateDataTable($data, $config) {
+    if (empty($data)) return;
+
+    echo '<table>';
+    
+    // Header row
+    echo '<tr>';
+    foreach (array_keys($data[0]) as $header) {
+        echo '<th>' . htmlspecialchars(formatHeaderText($header)) . '</th>';
+    }
+    echo '</tr>';
+    
+    // Data rows
+    foreach ($data as $row) {
+        echo '<tr>';
+        foreach ($row as $key => $value) {
+            $class = getCellClass($key, $value);
+            $formattedValue = formatCellValue($key, $value, $config);
+            
+            echo '<td class="' . $class . '">' . $formattedValue . '</td>';
+        }
+        echo '</tr>';
+    }
+    
+    echo '</table>';
+}
+
+/**
+ * Generate CSV template dengan kustomisasi
+ */
+function generateAdvancedCSVTemplate($data, $title = 'Report', $config = []) {
+    if (empty($data)) {
+        return false;
+    }
+
+    // Default config
+    $config = array_merge([
+        'delimiter' => ',',
+        'enclosure' => '"',
+        'include_header' => true,
+        'include_summary' => false,
+        'date_format' => 'Y-m-d',
+        'currency_format' => 'number_only'
+    ], $config);
+
+    // Set headers
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . sanitizeFilename($title) . '_' . date('Y-m-d_H-i-s') . '.csv"');
+    header('Cache-Control: max-age=0');
+
+    // UTF-8 BOM for Excel compatibility
+    echo "\xEF\xBB\xBF";
+
+    $output = fopen('php://output', 'w');
+
+    // CSV Configuration
+    $delimiter = $config['delimiter'];
+    $enclosure = $config['enclosure'];
+
+    // Report info rows
+    fputcsv($output, ['Report:', $title], $delimiter, $enclosure);
+    fputcsv($output, ['Generated:', date('d/m/Y H:i:s')], $delimiter, $enclosure);
+    fputcsv($output, ['Total Records:', count($data)], $delimiter, $enclosure);
+    fputcsv($output, [], $delimiter, $enclosure); // Empty row
+
+    // Summary section (if enabled)
+    if ($config['include_summary'] && !empty($config['summary_data'])) {
+        fputcsv($output, ['SUMMARY'], $delimiter, $enclosure);
+        foreach ($config['summary_data'] as $key => $value) {
+            $label = ucwords(str_replace('_', ' ', $key));
+            if (strpos($key, 'price') !== false || strpos($key, 'value') !== false) {
+                $value = 'Rp ' . number_format($value, 0, ',', '.');
+            }
+            fputcsv($output, [$label, $value], $delimiter, $enclosure);
+        }
+        fputcsv($output, [], $delimiter, $enclosure); // Empty row
+    }
+
+    // Data section
+    fputcsv($output, ['DATA'], $delimiter, $enclosure);
+
+    // Header row
+    if ($config['include_header']) {
+        $headers = array_map('formatHeaderText', array_keys($data[0]));
+        fputcsv($output, $headers, $delimiter, $enclosure);
+    }
+
+    // Data rows
+    foreach ($data as $row) {
+        $csvRow = [];
+        foreach ($row as $key => $value) {
+            $csvRow[] = formatCellValueCSV($key, $value, $config);
+        }
+        fputcsv($output, $csvRow, $delimiter, $enclosure);
+    }
+
+    fclose($output);
+}
+
+/**
+ * Generate JSON template untuk API atau data exchange
+ */
+function generateJSONTemplate($data, $title = 'Report', $config = []) {
+    $config = array_merge([
+        'include_metadata' => true,
+        'pretty_print' => true,
+        'include_summary' => false
+    ], $config);
+
+    $jsonData = [];
+
+    // Metadata
+    if ($config['include_metadata']) {
+        $jsonData['metadata'] = [
+            'title' => $title,
+            'generated_at' => date('c'), // ISO 8601 format
+            'total_records' => count($data),
+            'generator' => 'Akbar Photocopy Management System',
+            'version' => '1.0'
+        ];
+    }
+
+    // Summary
+    if ($config['include_summary'] && !empty($config['summary_data'])) {
+        $jsonData['summary'] = $config['summary_data'];
+    }
+
+    // Main data
+    $jsonData['data'] = $data;
+
+    // Set headers
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . sanitizeFilename($title) . '_' . date('Y-m-d_H-i-s') . '.json"');
+    header('Cache-Control: max-age=0');
+
+    $flags = JSON_UNESCAPED_UNICODE;
+    if ($config['pretty_print']) {
+        $flags |= JSON_PRETTY_PRINT;
+    }
+
+    echo json_encode($jsonData, $flags);
+}
+
+/**
+ * Generate PDF template (basic HTML to PDF)
+ */
+function generatePDFTemplate($data, $title = 'Report', $config = []) {
+    // Note: Untuk PDF yang lebih advanced, gunakan library seperti TCPDF atau FPDF
+    $config = array_merge([
+        'orientation' => 'portrait', // portrait atau landscape
+        'page_size' => 'A4',
+        'margins' => '20px'
+    ], $config);
+
+    // Set headers untuk PDF
+    header('Content-Type: text/html; charset=utf-8');
+    
+    echo '<!DOCTYPE html>';
+    echo '<html>';
+    echo '<head>';
+    echo '<meta charset="UTF-8">';
+    echo '<title>' . htmlspecialchars($title) . '</title>';
+    echo '<style>';
+    echo '@page { size: ' . $config['page_size'] . ' ' . $config['orientation'] . '; margin: ' . $config['margins'] . '; }';
+    echo 'body { font-family: Arial, sans-serif; font-size: 12px; }';
+    echo '.header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }';
+    echo 'table { width: 100%; border-collapse: collapse; font-size: 10px; }';
+    echo 'th, td { border: 1px solid #000; padding: 5px; text-align: left; }';
+    echo 'th { background-color: #f0f0f0; font-weight: bold; }';
+    echo '.page-break { page-break-before: always; }';
+    echo '</style>';
+    echo '</head>';
+    echo '<body>';
+    
+    // Header
+    echo '<div class="header">';
+    echo '<h1>Akbar Photocopy</h1>';
+    echo '<h2>' . htmlspecialchars($title) . '</h2>';
+    echo '<p>Generated on: ' . date('d/m/Y H:i:s') . '</p>';
+    echo '</div>';
+    
+    // Data table
+    generateDataTable($data, $config);
+    
+    echo '</body>';
+    echo '</html>';
+}
+
+/**
+ * Utility functions
+ */
+
+function sanitizeFilename($filename) {
+    return preg_replace('/[^a-zA-Z0-9_-]/', '_', $filename);
+}
+
+function formatHeaderText($header) {
+    $formatted = str_replace('_', ' ', $header);
+    return ucwords($formatted);
+}
+
+function getCellClass($key, $value) {
+    $classes = [];
+    
+    if (strpos($key, 'price') !== false || strpos($key, 'value') !== false) {
+        $classes[] = 'currency';
+    } elseif (strpos($key, 'stock') !== false) {
+        if (is_numeric($value)) {
+            if ($value <= 5) $classes[] = 'stock-critical';
+            elseif ($value <= 10) $classes[] = 'stock-low';
+            else $classes[] = 'stock-normal';
+        }
+        $classes[] = 'number';
+    } elseif (strpos($key, 'status') !== false) {
+        $classes[] = 'status-' . $value;
+    } elseif (is_numeric($value)) {
+        $classes[] = 'number';
+    }
+    
+    return implode(' ', $classes);
+}
+
+function formatCellValue($key, $value, $config) {
+    if (strpos($key, 'price') !== false || strpos($key, 'value') !== false) {
+        if (is_numeric($value)) {
+            return $config['currency_symbol'] . ' ' . number_format($value, 0, ',', '.');
+        }
+    } elseif (strpos($key, 'stock') !== false && is_numeric($value)) {
+        $formatted = number_format($value);
+        if ($value <= 5) {
+            $formatted .= ' <span style="color: red;">⚠️</span>';
+        } elseif ($value <= 10) {
+            $formatted .= ' <span style="color: orange;">⚠️</span>';
+        }
+        return $formatted;
+    } elseif ($key === 'is_featured' || $key === 'is_bestseller' || $key === 'is_promo') {
+        if ($value == 1) {
+            $badges = [
+                'is_featured' => '<span class="badge badge-featured">Featured</span>',
+                'is_bestseller' => '<span class="badge badge-bestseller">Bestseller</span>',
+                'is_promo' => '<span class="badge badge-promo">Promo</span>'
+            ];
+            return $badges[$key] ?? 'Ya';
+        }
+        return 'Tidak';
+    } elseif (strpos($key, 'status') !== false) {
+        $statusTexts = [
+            'in_stock' => 'Tersedia',
+            'out_of_stock' => 'Habis',
+            'coming_soon' => 'Segera Hadir',
+            'active' => 'Aktif',
+            'inactive' => 'Tidak Aktif'
+        ];
+        return $statusTexts[$value] ?? ucfirst($value);
+    }
+    
+    return htmlspecialchars($value);
+}
+
+function formatCellValueCSV($key, $value, $config) {
+    if (strpos($key, 'price') !== false || strpos($key, 'value') !== false) {
+        if (is_numeric($value)) {
+            return $config['currency_format'] === 'number_only' ? 
+                   $value : 
+                   'Rp ' . number_format($value, 0, ',', '.');
+        }
+    } elseif ($key === 'is_featured' || $key === 'is_bestseller' || $key === 'is_promo') {
+        return $value == 1 ? 'Ya' : 'Tidak';
+    } elseif (strpos($key, 'status') !== false) {
+        $statusTexts = [
+            'in_stock' => 'Tersedia',
+            'out_of_stock' => 'Habis',
+            'coming_soon' => 'Segera Hadir'
+        ];
+        return $statusTexts[$value] ?? ucfirst($value);
+    }
+    
+    return $value;
+}
+
+/**
+ * Template untuk specific report types
+ */
+
+function getProductReportTemplate() {
+    return [
+        'title' => 'Laporan Produk',
+        'headers' => [
+            'id' => 'ID',
+            'name' => 'Nama Produk',
+            'category_name' => 'Kategori',
+            'price' => 'Harga',
+            'stock' => 'Stok',
+            'status' => 'Status',
+            'is_featured' => 'Featured',
+            'is_bestseller' => 'Bestseller',
+            'is_promo' => 'Promo'
+        ],
+        'summary_fields' => [
+            'total_products',
+            'total_value',
+            'avg_price',
+            'low_stock_count'
+        ]
+    ];
+}
+
+function getCategoryReportTemplate() {
+    return [
+        'title' => 'Laporan Kategori',
+        'headers' => [
+            'name' => 'Nama Kategori',
+            'product_count' => 'Jumlah Produk',
+            'avg_price' => 'Rata-rata Harga',
+            'total_stock' => 'Total Stok',
+            'total_value' => 'Total Nilai'
+        ]
+    ];
+}
+
+function getServiceReportTemplate() {
+    return [
+        'title' => 'Laporan Layanan',
+        'headers' => [
+            'id' => 'ID',
+            'name' => 'Nama Layanan',
+            'description' => 'Deskripsi',
+            'price' => 'Harga',
+            'unit' => 'Satuan',
+            'status' => 'Status'
+        ]
+    ];
+}
+?>
